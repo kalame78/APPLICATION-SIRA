@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0a0e17">
+    <title>SIRA CORANIQUE</title>
+    
+    <!-- External Libraries -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Tailwind Config -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'sira-bg': '#0a0e17',
+                        'sira-card': '#161b22',
+                        'sira-gold': '#FFD700',
+                    },
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'slide-up': 'slideUp 0.5s ease-out',
+                        'pulse-glow': 'pulseGlow 2s infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                        pulseGlow: {
+                            '0%, 100%': { boxShadow: '0 0 10px var(--user-glow)' },
+                            '50%': { boxShadow: '0 0 25px var(--user-glow)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --user-color: #FFD700;
+            --user-glow: rgba(255, 215, 0, 0.5);
+        }
+
+        body {
+            background-color: #0a0e17;
+            color: white;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Dynamic Theme Utilities */
+        .theme-text { color: var(--user-color) !important; transition: color 0.3s ease; }
+        .theme-bg { background-color: var(--user-color) !important; transition: background-color 0.3s ease; }
+        .theme-border { border-color: var(--user-color) !important; transition: border-color 0.3s ease; }
+        
+        /* FIX: Card & Avatar Hover Effects (Zoom 1.05 + Neon Glow on Container) */
+        .card-container {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 2px solid transparent;
+            position: relative;
+        }
+        .card-container:hover {
+            transform: scale(1.05); /* Zoom Doux */
+            box-shadow: 0 0 25px var(--user-glow); /* Halo Néon */
+            border-color: var(--user-color);
+            z-index: 40;
+        }
+        
+        /* Ensure image doesn't overflow during zoom if applied to image */
+        .card-image-wrapper {
+            overflow: hidden;
+            border-radius: 0.5rem; /* rounded-lg matches tailwind */
+        }
+
+        /* Scrollbar hiding */
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Inputs */
+        .glass-input {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        /* Modal Centering Fix */
+        .modal-backdrop {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://aistudiocdn.com/react@^19.2.1",
+    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.556.0",
+    "react/": "https://aistudiocdn.com/react@^19.2.1/"
+  }
+}
+</script>
+</head>
+<body class="antialiased min-h-screen flex flex-col font-sans selection:bg-sira-gold selection:text-black">
+
+    <!-- APP CONTAINER -->
+    <div id="app" class="flex-grow relative w-full flex flex-col"></div>
+
+    <!-- MODALS CONTAINER -->
+    <div id="modals" class="relative z-50"></div>
+
+    <!-- AUDIO AMBIANCE -->
+    <audio id="bg-audio" loop>
+        <source src="https://cdn.pixabay.com/download/audio/2022/03/24/audio_07647d6928.mp3?filename=desert-wind-19366.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- CONSTANTS & DATA ---
+        const THEMES = {
+            blue:   { hex: '#3b82f6', glow: 'rgba(59, 130, 246, 0.6)' },
+            green:  { hex: '#10b981', glow: 'rgba(16, 185, 129, 0.6)' },
+            pink:   { hex: '#f43f5e', glow: 'rgba(244, 63, 94, 0.6)' },
+            orange: { hex: '#f97316', glow: 'rgba(249, 115, 22, 0.6)' },
+            purple: { hex: '#a855f7', glow: 'rgba(168, 85, 247, 0.6)' }
+        };
+
+        const THEME_KEYS = Object.keys(THEMES);
+
+        const SEASONS = [
+            { id: 1, title: 'Saison 1', subtitle: "L'Aube", image: 'https://i.postimg.cc/XYSTJBwx/1764965704152.png' },
+            { id: 2, title: 'Saison 2', subtitle: "L'Exil", image: 'https://i.postimg.cc/5yn9qqbz/1764967048662.png' },
+            { id: 3, title: 'Saison 3', subtitle: "Le Triomphe", image: 'https://i.postimg.cc/44SpgzzX/1764968413487.png' },
+        ];
+
+        const EPISODES = [
+            { id: 1, seasonId: 1, title: 'La Jahiliya', duration: '24 min', synopsis: "Plongée au cœur de la Mecque pré-islamique, une cité marchande puissante mais troublée.", image: 'https://picsum.photos/600/400?random=10', isLocked: false, progress: 45 },
+            { id: 2, seasonId: 1, title: "L'Éléphant", duration: '26 min', synopsis: "L'armée d'Abrahah marche sur la Kaaba. Un miracle divin protège la maison sacrée.", image: 'https://picsum.photos/600/400?random=11', isLocked: true },
+            { id: 3, seasonId: 1, title: "La Révélation", duration: '23 min', synopsis: "Dans la grotte de Hira, l'ange Gabriel transmet les premiers versets au Prophète.", image: 'https://picsum.photos/600/400?random=12', isLocked: true },
+            { id: 4, seasonId: 1, title: "Les Premiers Pas", duration: '25 min', synopsis: "Les premières conversions secrètes et la formation du noyau initial de la communauté.", image: 'https://picsum.photos/600/400?random=13', isLocked: true },
+            { id: 5, seasonId: 1, title: "L'Appel Public", duration: '28 min', synopsis: "Le message est proclamé ouvertement. Les tensions avec les chefs de Quraysh éclatent.", image: 'https://picsum.photos/600/400?random=14', isLocked: true },
+        ];
+
+        // --- STATE MANAGEMENT ---
+        let state = {
+            profiles: [],
+            currentProfile: null,
+            isMuted: true,
+            isCreatingProfile: false
+        };
+
+        // --- INIT ---
+        function init() {
+            // Load Profiles
+            const storedProfiles = localStorage.getItem('sira_profiles');
+            if (storedProfiles) {
+                state.profiles = JSON.parse(storedProfiles);
+            }
+
+            // Load Mute Setting
+            const storedMute = localStorage.getItem('sira_ismuted');
+            state.isMuted = storedMute === 'false' ? false : true;
+
+            // Render
+            render();
+            lucide.createIcons();
+        }
+
+        // --- LOGIC FUNCTIONS ---
+
+        function saveState() {
+            localStorage.setItem('sira_profiles', JSON.stringify(state.profiles));
+            localStorage.setItem('sira_ismuted', state.isMuted);
+        }
+
+        function createProfile(name) {
+            const randomTheme = THEME_KEYS[Math.floor(Math.random() * THEME_KEYS.length)];
+            const newProfile = {
+                id: Date.now().toString(),
+                name: name,
+                score: 0,
+                theme: randomTheme,
+                seenEpisodes: [],
+                avatarInitial: name.charAt(0).toUpperCase()
+            };
+            state.profiles.push(newProfile);
+            state.isCreatingProfile = false;
+            selectProfile(newProfile);
+            saveState();
+        }
+
+        function selectProfile(profile) {
+            state.currentProfile = profile;
+            // Apply Theme CSS Variables
+            const theme = THEMES[profile.theme];
+            document.documentElement.style.setProperty('--user-color', theme.hex);
+            document.documentElement.style.setProperty('--user-glow', theme.glow);
+            
+            // Manage Audio
+            state.isMuted = false;
+            const audio = document.getElementById('bg-audio');
+            audio.volume = 0.2;
+            audio.play().catch(e => console.log("Audio autoplay block"));
+            
+            render();
+            saveState();
+        }
+
+        function switchProfile() {
+            state.currentProfile = null;
+            document.getElementById('bg-audio').pause();
+            render();
+        }
+
+        function toggleSound() {
+            state.isMuted = !state.isMuted;
+            const audio = document.getElementById('bg-audio');
+            if (state.isMuted) audio.pause();
+            else audio.play();
+            renderNavbar(); // Re-render navbar to update icon
+            saveState();
+        }
+
+        function toggleSeen(episodeId) {
+            if (!state.currentProfile) return;
+            const idx = state.currentProfile.seenEpisodes.indexOf(episodeId);
+            if (idx === -1) {
+                state.currentProfile.seenEpisodes.push(episodeId);
+                addHassanates(10);
+            } else {
+                state.currentProfile.seenEpisodes.splice(idx, 1);
+            }
+            saveState();
+            openModal(episodeId); // Re-render modal using openModal
+            // Also need to re-render dashboard background to update progress UI
+            const dashboard = document.getElementById('dashboard-content');
+            if(dashboard) dashboard.innerHTML = getDashboardHTML();
+            lucide.createIcons();
+        }
+
+        function addHassanates(points) {
+            if (!state.currentProfile) return;
+            state.currentProfile.score += points;
+            saveState();
+            renderNavbar(); // Update score UI
+        }
+
+        // --- RENDER FUNCTIONS ---
+
+        function render() {
+            const app = document.getElementById('app');
+            app.innerHTML = '';
+
+            if (!state.currentProfile) {
+                app.innerHTML = renderGate();
+            } else {
+                app.innerHTML = `
+                    ${renderNavbar()}
+                    <div id="dashboard-content">
+                        ${getDashboardHTML()}
+                    </div>
+                    <footer class="w-full py-8 mt-12 border-t border-gray-900 text-center relative z-20">
+                        <p class="text-gray-500 text-xs md:text-sm font-medium tracking-wide">
+                            DeenVertissement. 2025. Tous droits réservés.
+                        </p>
+                    </footer>
+                `;
+            }
+            lucide.createIcons();
+        }
+
+        function getDashboardHTML() {
+            return `
+                ${renderHero()}
+                <div class="relative z-20 space-y-8 pb-20">
+                    ${renderSeasons()}
+                    ${renderEpisodes()}
+                </div>
+            `;
+        }
+
+        function renderGate() {
+            if (state.isCreatingProfile || state.profiles.length === 0) {
+                return `
+                    <div class="fixed inset-0 z-50 bg-[#141414] flex flex-col items-center justify-center animate-fade-in">
+                        <h1 class="text-4xl font-black text-sira-gold mb-8 tracking-widest">SIRA CORANIQUE</h1>
+                        <div class="bg-black/50 p-8 rounded-xl border border-gray-800 backdrop-blur-sm max-w-md w-full text-center">
+                            <h2 class="text-3xl font-bold text-white mb-4">Nouveau Profil</h2>
+                            <p class="text-gray-400 mb-8">Quel est ton prénom ?</p>
+                            <form onsubmit="event.preventDefault(); createProfile(this.name.value)">
+                                <input type="text" name="name" class="w-full glass-input rounded-lg px-6 py-4 text-white text-center text-xl mb-6 focus:outline-none focus:border-sira-gold" placeholder="Ton nom..." autofocus required>
+                                <div class="flex gap-4">
+                                    ${state.profiles.length > 0 ? `<button type="button" onclick="state.isCreatingProfile=false; render()" class="flex-1 py-3 text-gray-500 hover:text-white">Annuler</button>` : ''}
+                                    <button type="submit" class="flex-1 bg-sira-gold text-black font-bold py-3 rounded hover:bg-yellow-400 uppercase tracking-widest">Créer</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="fixed inset-0 z-50 bg-[#141414] flex flex-col items-center justify-center animate-fade-in">
+                    <h1 class="text-3xl md:text-5xl font-black text-sira-gold mb-12 tracking-widest opacity-90 drop-shadow-[0_0_15px_rgba(255,215,0,0.4)]">SIRA CORANIQUE</h1>
+                    <h2 class="text-3xl text-white mb-12 font-medium">Qui veut apprendre ?</h2>
+                    
+                    <div class="flex flex-wrap justify-center gap-8 md:gap-12">
+                        ${state.profiles.map(profile => {
+                            const theme = THEMES[profile.theme];
+                            return `
+                            <div onclick="selectProfile(state.profiles.find(p => p.id === '${profile.id}'))" class="group flex flex-col items-center gap-4 cursor-pointer w-24 md:w-32 card-container rounded-md p-2">
+                                <div class="w-24 h-24 md:w-32 md:h-32 rounded-md flex items-center justify-center text-5xl font-bold text-white overflow-hidden shadow-lg" style="background-color: ${theme.hex}">
+                                    ${profile.avatarInitial}
+                                </div>
+                                <span class="text-gray-400 text-lg md:text-xl group-hover:text-white group-hover:font-bold transition-all">${profile.name}</span>
+                            </div>
+                            `;
+                        }).join('')}
+
+                        <div onclick="state.isCreatingProfile=true; render()" class="group flex flex-col items-center gap-4 cursor-pointer w-24 md:w-32 card-container rounded-md p-2">
+                            <div class="w-24 h-24 md:w-32 md:h-32 rounded-full md:rounded-md border-2 border-gray-600 flex items-center justify-center text-gray-500 group-hover:bg-white group-hover:text-black group-hover:border-white transition-colors">
+                                <i data-lucide="plus" class="w-10 h-10"></i>
+                            </div>
+                            <span class="text-gray-500 text-lg md:text-xl group-hover:text-white transition-colors">Ajouter</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderNavbar() {
+            if (!state.currentProfile) return '';
+            return `
+                <nav class="fixed top-0 w-full z-40 bg-gradient-to-b from-black/90 to-transparent transition-all duration-300">
+                    <div class="px-4 md:px-12 py-4 flex items-center justify-between">
+                        <div class="flex items-center gap-6">
+                            <h1 class="text-xl md:text-2xl font-black text-sira-gold tracking-widest drop-shadow-[0_0_10px_rgba(255,215,0,0.3)]">SIRA CORANIQUE</h1>
+                            
+                            <!-- Desktop Links -->
+                            <div class="hidden md:flex gap-4">
+                                <button onclick="openQuran()" class="flex items-center gap-2 text-gray-300 hover:text-white font-bold border border-gray-600 px-3 py-1 rounded-full hover:bg-white/10 transition-all">
+                                    📖 Le Coran
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-4">
+                            <!-- Mobile Quran Buttons -->
+                            <div class="md:hidden flex gap-3">
+                                <button onclick="openQuran()" class="text-2xl" title="Le Coran">📖</button>
+                            </div>
+
+                            <!-- Sound -->
+                            <button onclick="toggleSound()" class="p-2 rounded-full hover:bg-white/10">
+                                <i data-lucide="${state.isMuted ? 'volume-x' : 'volume-2'}" class="w-5 h-5 ${state.isMuted ? 'text-gray-400' : 'text-sira-gold'}"></i>
+                            </button>
+
+                            <!-- Switch Profile -->
+                            <button onclick="switchProfile()" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-gray-800/80 hover:bg-gray-700 border border-gray-700 group transition-all" title="Changer de profil">
+                                <i data-lucide="users" class="w-4 h-4 text-gray-400 group-hover:text-white"></i>
+                                <span class="hidden md:inline text-xs font-bold uppercase text-gray-400 group-hover:text-white">Changer</span>
+                            </button>
+
+                            <!-- Profile Badge -->
+                            <div onclick="openPassport()" class="flex items-center gap-3 px-3 py-1.5 rounded-full bg-gray-900/80 border theme-border cursor-pointer hover:bg-gray-800 transition-all">
+                                <div class="flex items-center gap-1 border-r border-gray-700 pr-3">
+                                    <i data-lucide="star" class="w-3 h-3 text-sira-gold fill-sira-gold animate-pulse"></i>
+                                    <span class="text-sira-gold font-bold text-sm">${state.currentProfile.score}</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <div class="w-6 h-6 rounded flex items-center justify-center text-xs font-bold text-white theme-bg">
+                                        ${state.currentProfile.avatarInitial}
+                                    </div>
+                                    <span class="text-white font-bold text-sm hidden sm:block">${state.currentProfile.name}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </nav>
+            `;
+        }
+
+        // FIX: Hero Section with Specific Image, Gradient, and Layout for Mobile
+        function renderHero() {
+            return `
+                <div class="relative min-h-[50vh] md:min-h-[80vh] w-full overflow-hidden flex flex-col justify-end pb-[60px] md:pb-24">
+                    <!-- Absolute Background with Specific Image and Gradient -->
+                    <div class="absolute inset-0 z-0" style="
+                        background-image: linear-gradient(to top, #0a0e17, rgba(0,0,0,0.3)), url('https://i.postimg.cc/25Jybx2z/1764964492743.png');
+                        background-size: cover;
+                        background-position: center;
+                    "></div>
+                    
+                    <!-- Content -->
+                    <div class="relative z-10 w-full p-6 md:p-12">
+                        <div class="max-w-2xl animate-slide-up">
+                            <span class="text-sira-gold font-bold tracking-widest text-xs uppercase border border-sira-gold px-2 py-0.5 rounded mb-4 inline-block">Nouveau</span>
+                            <h1 class="text-4xl md:text-6xl font-black mb-4 text-white drop-shadow-lg leading-tight">La Naissance <br><span class="font-light opacity-90">D'une Légende</span></h1>
+                            <p class="text-gray-300 text-lg mb-6 line-clamp-2 shadow-black drop-shadow-md">Plongez au cœur de l'Arabie pré-islamique. Découvrez les événements marquants qui ont précédé la révélation.</p>
+                            
+                            <!-- FIX: Hero Button Contrast (White Background, Black Text) -->
+                            <button class="bg-white text-black px-8 py-3 rounded font-bold hover:scale-105 transition-transform flex items-center justify-center gap-2 shadow-lg shadow-white/10">
+                                <i data-lucide="play" class="w-5 h-5 fill-black text-black"></i> Reprendre
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // FIX: Season List (Mobile spacing margin-top) and IMAGE UPDATE
+        function renderSeasons() {
+            return `
+                <div class="px-4 md:px-12 mt-8 md:-mt-20 relative z-20">
+                    <h2 class="text-2xl font-bold mb-4 pl-4 border-l-4 theme-border text-white">Saisons</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        ${SEASONS.map(season => {
+                            // Check lock status based on season ID
+                            // Unlock S1, S2 and S3 (as per user request for S3)
+                            const isLocked = false; 
+                            
+                            return `
+                            <div class="relative h-48 md:h-64 rounded-lg overflow-hidden cursor-pointer shadow-lg card-container group ${isLocked ? 'grayscale opacity-70' : ''}">
+                                <div class="w-full h-full card-image-wrapper">
+                                    <img src="${season.image}" class="w-full h-full object-cover ${season.id === 1 ? 'object-top' : 'object-center'} group-hover:scale-110 transition-transform duration-500">
+                                </div>
+                                <div class="absolute inset-0 bg-black/40 group-hover:bg-black/20 transition-colors"></div>
+                                <div class="absolute bottom-4 left-4">
+                                    <h3 class="text-2xl font-black text-white uppercase italic">${season.title}</h3>
+                                    <p class="theme-text font-medium text-sm">${season.subtitle}</p>
+                                </div>
+                                ${isLocked ? `
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <div class="bg-black/60 p-4 rounded-full border border-gray-500">
+                                        <i data-lucide="lock" class="w-8 h-8 text-gray-400"></i>
+                                    </div>
+                                </div>
+                                ` : ''}
+                            </div>
+                        `}).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderEpisodes() {
+            // Responsive Grid/Carousel
+            return `
+                <div class="px-4 md:px-12 mb-12">
+                    <h2 class="text-2xl font-bold mb-4 text-white">Épisodes</h2>
+                    <div class="flex gap-4 overflow-x-auto pb-8 hide-scrollbar md:grid md:grid-cols-3 lg:grid-cols-4 md:overflow-visible">
+                        ${EPISODES.map((ep, idx) => {
+                            const isSeen = state.currentProfile.seenEpisodes.includes(ep.id);
+                            return `
+                            <div onclick="${ep.isLocked ? '' : `openModal(${ep.id})`}" 
+                                 class="flex-none w-72 md:w-auto group relative cursor-pointer rounded-md ${ep.isLocked ? 'opacity-50 grayscale' : 'card-container'}">
+                                
+                                <div class="relative aspect-video bg-gray-800 card-image-wrapper">
+                                    <img src="${ep.image}" class="w-full h-full object-cover">
+                                    ${isSeen ? `<div class="absolute top-2 right-2 bg-green-500 text-black text-xs font-bold px-2 py-1 rounded-full z-10 flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i> VU</div>` : ''}
+                                    
+                                    <div class="absolute inset-0 flex items-center justify-center">
+                                        ${ep.isLocked 
+                                            ? `<div class="bg-black/50 p-3 rounded-full border-2 border-gray-500"><i data-lucide="lock" class="w-6 h-6 text-gray-400"></i></div>`
+                                            : `<div class="bg-white p-3 rounded-full opacity-0 group-hover:opacity-100 transition-opacity transform scale-50 group-hover:scale-100 shadow-lg"><i data-lucide="play" class="w-6 h-6 theme-text ml-1"></i></div>`
+                                        }
+                                    </div>
+                                    
+                                    ${ep.progress && !ep.isLocked ? `<div class="absolute bottom-0 left-0 w-full h-1 bg-gray-700"><div class="h-full theme-bg" style="width: ${ep.progress}%"></div></div>` : ''}
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <h3 class="font-bold text-gray-100 group-hover:theme-text transition-colors truncate">${idx + 1}. ${ep.title}</h3>
+                                    <p class="text-xs text-gray-400 mt-1 line-clamp-2">${ep.isLocked ? "Verrouillé" : "Découvrir cet épisode"}</p>
+                                </div>
+                            </div>
+                        `}).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- MODALS ---
+
+        function closeModal() {
+            document.getElementById('modals').innerHTML = '';
+        }
+
+        function openModal(epId) {
+            const ep = EPISODES.find(e => e.id === epId);
+            const isSeen = state.currentProfile.seenEpisodes.includes(epId);
+            
+            document.getElementById('modals').innerHTML = `
+                <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm modal-backdrop animate-fade-in">
+                    <div class="bg-sira-card w-full max-w-5xl rounded-2xl border border-gray-800 flex flex-col overflow-hidden relative shadow-2xl animate-slide-up max-h-[90vh]">
+                        
+                        <!-- Header -->
+                        <div class="flex items-center justify-between p-6 border-b border-gray-800 bg-black/50 shrink-0">
+                            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                                ${ep.title} <span class="text-xs bg-sira-gold text-black px-2 py-0.5 rounded font-bold">ÉPISODE ${ep.id}</span>
+                            </h2>
+                            <button onclick="closeModal()" class="p-2 hover:bg-gray-700 rounded-full"><i data-lucide="x" class="w-6 h-6 text-gray-400"></i></button>
+                        </div>
+
+                        <!-- Scrollable Content -->
+                        <div class="flex-grow p-6 md:p-10 overflow-y-auto">
+                            <!-- Metadata -->
+                            <div class="mb-10 text-center md:text-left">
+                                <div class="flex items-center justify-center md:justify-start gap-4 mb-2 text-sm text-gray-400 font-medium">
+                                    <span class="flex items-center gap-1"><i data-lucide="clock" class="w-4 h-4"></i> ${ep.duration || '24 min'}</span>
+                                    <span>|</span>
+                                    <span>Saison 1</span>
+                                    <span>|</span>
+                                    <span class="text-green-500 font-bold">Recommandé à 98%</span>
+                                </div>
+                                <p class="text-gray-300 max-w-2xl leading-relaxed mx-auto md:mx-0">
+                                    ${ep.synopsis || "Ceci est un synopsis temporaire pour décrire l'épisode. Il relate les événements clés de la Sira de manière engageante pour les jeunes explorateurs."}
+                                </p>
+                            </div>
+
+                            <!-- Actions Grid -->
+                            <p class="text-gray-500 mb-4 uppercase tracking-widest text-xs font-bold text-center md:text-left">Expériences Disponibles</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 w-full">
+                                
+                                <!-- Video Action (Red) -->
+                                <button class="group h-40 bg-gradient-to-br from-gray-900 to-black rounded-xl border border-gray-800 hover:border-red-600 transition-all flex flex-col items-center justify-center gap-3 card-container">
+                                    <div class="p-3 rounded-full bg-gray-800 group-hover:bg-red-600 group-hover:text-white transition-colors">
+                                        <i data-lucide="tv" class="w-6 h-6 text-red-500 group-hover:text-white"></i>
+                                    </div>
+                                    <span class="font-bold text-lg text-gray-300 group-hover:text-white">Vidéo</span>
+                                </button>
+
+                                <!-- Game Action (Purple) -->
+                                <button class="group h-40 bg-gradient-to-br from-gray-900 to-black rounded-xl border border-gray-800 hover:border-purple-600 transition-all flex flex-col items-center justify-center gap-3 card-container">
+                                    <div class="p-3 rounded-full bg-gray-800 group-hover:bg-purple-600 group-hover:text-white transition-colors">
+                                        <i data-lucide="gamepad-2" class="w-6 h-6 text-purple-500 group-hover:text-white"></i>
+                                    </div>
+                                    <span class="font-bold text-lg text-gray-300 group-hover:text-white">Jeu</span>
+                                </button>
+
+                                <!-- Audio Action (Green) -->
+                                <button class="group h-40 bg-gradient-to-br from-gray-900 to-black rounded-xl border border-gray-800 hover:border-green-600 transition-all flex flex-col items-center justify-center gap-3 card-container">
+                                    <div class="p-3 rounded-full bg-gray-800 group-hover:bg-green-600 group-hover:text-white transition-colors">
+                                        <i data-lucide="headphones" class="w-6 h-6 text-green-500 group-hover:text-white"></i>
+                                    </div>
+                                    <span class="font-bold text-lg text-gray-300 group-hover:text-white">Audio</span>
+                                </button>
+
+                                <!-- Book Action (Yellow) -->
+                                <button class="group h-40 bg-gradient-to-br from-gray-900 to-black rounded-xl border border-gray-800 hover:border-yellow-500 transition-all flex flex-col items-center justify-center gap-3 card-container">
+                                    <div class="p-3 rounded-full bg-gray-800 group-hover:bg-yellow-500 group-hover:text-white transition-colors">
+                                        <i data-lucide="book-open" class="w-6 h-6 text-yellow-500 group-hover:text-white"></i>
+                                    </div>
+                                    <span class="font-bold text-lg text-gray-300 group-hover:text-white">Livre</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Footer Actions -->
+                        <div class="p-6 border-t border-gray-800 bg-black/30 shrink-0 flex justify-end">
+                             <button onclick="toggleSeen(${ep.id})" class="flex items-center gap-2 px-6 py-3 rounded-full border transition-all ${isSeen ? 'theme-bg text-white border-transparent' : 'border-gray-600 text-gray-300 hover:text-white hover:border-white'}">
+                                <i data-lucide="${isSeen ? 'check-circle' : 'circle'}" class="w-5 h-5"></i>
+                                <span class="font-bold text-sm uppercase tracking-wider">${isSeen ? 'Épisode Vu' : 'Marquer comme Vu'}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function openPassport() {
+            const p = state.currentProfile;
+            const progress = Math.round((p.seenEpisodes.length / EPISODES.length) * 100);
+            
+            document.getElementById('modals').innerHTML = `
+                <div class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop animate-fade-in bg-black/80 backdrop-blur-sm">
+                    <div class="relative bg-sira-card border border-gray-800 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl animate-slide-up">
+                        <div class="absolute top-0 left-0 w-full h-32 theme-bg opacity-20"></div>
+                        
+                        <div class="relative p-6 border-b border-gray-800 flex justify-between items-center z-10">
+                            <h2 class="font-bold flex items-center gap-2"><i data-lucide="user" class="w-4 h-4"></i> PASSEPORT</h2>
+                            <button onclick="closeModal()" class="hover:bg-white/10 p-1 rounded-full"><i data-lucide="x" class="w-5 h-5"></i></button>
+                        </div>
+
+                        <div class="p-8 flex flex-col items-center text-center relative z-10">
+                            <div class="w-24 h-24 rounded-full theme-bg p-1 mb-4 shadow-lg">
+                                <div class="w-full h-full rounded-full bg-sira-card flex items-center justify-center border-4 border-transparent">
+                                    <span class="text-4xl font-black theme-text">${p.avatarInitial}</span>
+                                </div>
+                            </div>
+                            <h1 class="text-3xl font-black text-white mb-1">${p.name}</h1>
+                            <div class="flex items-center gap-2 bg-sira-gold/10 px-4 py-1 rounded-full border border-sira-gold/30 mb-8">
+                                <i data-lucide="star" class="w-4 h-4 text-sira-gold fill-sira-gold"></i>
+                                <span class="text-sira-gold font-bold">${p.score} Hassanates</span>
+                            </div>
+
+                            <div class="w-full mb-6 text-left">
+                                <div class="flex justify-between text-xs font-bold text-gray-500 mb-2"><span>PROGRESSION</span> <span>${progress}%</span></div>
+                                <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+                                    <div class="h-full theme-bg" style="width: ${progress}%"></div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-4 w-full">
+                                <div class="aspect-square bg-gray-800 rounded-lg flex items-center justify-center border border-gray-700 opacity-50"><i data-lucide="lock" class="w-6 h-6"></i></div>
+                                <div class="aspect-square bg-gray-800 rounded-lg flex items-center justify-center border border-gray-700 opacity-50"><i data-lucide="lock" class="w-6 h-6"></i></div>
+                                <div class="aspect-square bg-gray-800 rounded-lg flex items-center justify-center border border-gray-700 opacity-50"><i data-lucide="lock" class="w-6 h-6"></i></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function openQuran() {
+            document.getElementById('modals').innerHTML = `
+                <div class="fixed inset-0 z-[60] bg-black flex flex-col animate-fade-in">
+                    <div class="flex items-center justify-between p-4 bg-sira-card border-b border-gray-800">
+                        <h2 class="text-xl font-bold text-sira-gold flex items-center gap-2">📖 Le Saint Coran</h2>
+                        <button onclick="closeModal()" class="p-2 bg-gray-800 rounded-full hover:bg-gray-700"><i data-lucide="x" class="w-6 h-6 text-white"></i></button>
+                    </div>
+                    <div class="flex-grow w-full bg-white">
+                        <iframe src="https://quran.com/1?translations=31" class="w-full h-full border-none"></iframe>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // Start App
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
